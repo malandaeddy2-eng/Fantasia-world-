@@ -1,1 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fantasia World</title>
+<style>html,body{margin:0;height:100%;background:#120a36;color:#ffe9a8;font:600 16px system-ui,sans-serif}#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}</style></head>
+<body><div id="m">✨ Fantasia World<br>Recherche de mises à jour…</div>
+<script>
+// Lanceur : récupère la dernière version du jeu en ligne (si internet), sinon utilise la copie en mémoire, sinon la version intégrée à l'application.
+const U=['https://raw.githubusercontent.com/malandaeddy2-eng/Fantasia-world/main/www/game.html','https://raw.githubusercontent.com/malandaeddy2-eng/Fantasia-world/master/www/game.html'];
+const CK='fw-game-v1',msg=t=>{document.getElementById('m').innerHTML='✨ Fantasia World<br>'+t};
+async function fetchOnline(){for(const u of U){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(u+'?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);if(!r.ok)continue;const x=await r.text();if(x.length>1500000&&x.includes('</html>')&&x.includes('THREE'))return x}catch(e){}}return null}
+async function start(){let html=null;
+ try{html=await fetchOnline();if(html){msg('Mise à jour trouvée ✓');try{const c=await caches.open(CK);await c.put('game',new Response(html))}catch(e){}}}catch(e){}
+ if(!html){try{const c=await caches.open(CK),r=await c.match('game');if(r)html=await r.text()}catch(e){}}
+ if(!html){const r=await fetch('game.html');html=await r.text()}
+ document.open();document.write(html);document.close()}
+start();
+</script></body></html>
 
