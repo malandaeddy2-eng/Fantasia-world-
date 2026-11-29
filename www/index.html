@@ -1,16 +1,25 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fantasia World</title>
-<style>html,body{margin:0;height:100%;background:#120a36;color:#ffe9a8;font:600 16px system-ui,sans-serif}#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}</style></head>
-<body><div id="m">✨ Fantasia World<br>Recherche de mises à jour…</div>
+<style>html,body{margin:0;height:100%;background:#120a36;color:#ffe9a8;font:600 16px system-ui,sans-serif}#m{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}#e{font:13px system-ui;color:#ffb0b0;max-width:420px}button{font:700 16px system-ui;padding:10px 26px;border-radius:22px;border:2px solid #ffe27a;background:#ffd34a;color:#3a1850;display:none}</style></head>
+<body><div id="m"><div style="font-size:22px">✨ Fantasia World</div><div id="t">Recherche de mises à jour…</div><div id="e"></div><button id="b">Continuer</button></div>
 <script>
-// Lanceur : récupère la dernière version du jeu en ligne (si internet), sinon utilise la copie en mémoire, sinon la version intégrée à l'application.
+// Lanceur v2 : vérifie la version en ligne, télécharge la mise à jour avec progression, explique les erreurs.
 const U=['https://raw.githubusercontent.com/malandaeddy2-eng/Fantasia-world/main/www/game.html','https://raw.githubusercontent.com/malandaeddy2-eng/Fantasia-world/master/www/game.html'];
-const CK='fw-game-v1',msg=t=>{document.getElementById('m').innerHTML='✨ Fantasia World<br>'+t};
-async function fetchOnline(){for(const u of U){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(u+'?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);if(!r.ok)continue;const x=await r.text();if(x.length>1500000&&x.includes('</html>')&&x.includes('THREE'))return x}catch(e){}}return null}
-async function start(){let html=null;
- try{html=await fetchOnline();if(html){msg('Mise à jour trouvée ✓');try{const c=await caches.open(CK);await c.put('game',new Response(html))}catch(e){}}}catch(e){}
- if(!html){try{const c=await caches.open(CK),r=await c.match('game');if(r)html=await r.text()}catch(e){}}
+const CK='fw-game-v1',$=id=>document.getElementById(id),say=t=>$('t').textContent=t,errs=[];
+const vOf=h=>{const m=h.match(/fw-version" content="([^"]+)"/);return m?m[1]:null};
+async function remoteVer(u){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-3999'}});if(r.status!==200&&r.status!==206){errs.push('HTTP '+r.status+' sur '+u.split('/').slice(3,6).join('/'));return null}return vOf(await r.text())}catch(e){return null}}
+async function download(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const tot=+r.headers.get('content-length')||0,rd=r.body.getReader(),ch=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;say('Téléchargement de la mise à jour… '+(n/1048576).toFixed(1)+(tot?' / '+(tot/1048576).toFixed(1):'')+' Mo')}
+ const h=new TextDecoder().decode(await new Blob(ch).arrayBuffer());if(h.length<1500000||!h.includes('</html>'))throw new Error('fichier incomplet');return h}
+async function start(){let html=null,cached=null,good=false,cv=localStorage.getItem('fw_ver');
+ try{const c=await caches.open(CK),r=await c.match('game');if(r)cached=await r.text()}catch(e){}
+ if(navigator.onLine!==false){for(const u of U){try{const rv=await remoteVer(u);
+   if(rv&&cached&&rv===cv){say('Jeu à jour ✓ ('+cv+')');html=cached;good=true;break}
+   const h=await download(u),v=vOf(h);html=h;try{const c=await caches.open(CK);await c.put('game',new Response(h));localStorage.setItem('fw_ver',v||'?')}catch(e){}say('Mise à jour installée ✓ '+(v||''));good=true;break}catch(e){errs.push(String(e&&e.message||e)+' ('+u.split('/')[5]+')')}}}
+ else errs.push('Pas de connexion internet');
+ if(!html&&cached){html=cached}
  if(!html){const r=await fetch('game.html');html=await r.text()}
+ if(!good){$('e').textContent='⚠️ Mise à jour impossible : '+errs.slice(0,2).join(' · ')+(errs.some(x=>x.includes('404'))?' — Vérifie que le dépôt GitHub est PUBLIC et que game.html est dans le dossier www de la branche main.':'');$('b').style.display='block';await new Promise(res=>{$('b').onclick=res;setTimeout(res,7000)})}
  document.open();document.write(html);document.close()}
 start();
 </script></body></html>
